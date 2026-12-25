@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /$
+Allow: /features
+Allow: /security
+Disallow: /app
+Disallow: /login
+Disallow: /accept-invite
+Disallow: /reset-password
+Disallow: /verify-email
+Sitemap: https://hospital.safetrackproglobal.com/sitemap.xml

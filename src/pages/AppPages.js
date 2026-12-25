@@ -1,0 +1,237 @@
+// Signed-in area: shell + menu by role, dashboard, patients and the patient chart, records pages.
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, Redirect, Route, Switch, useHistory, useLocation, useParams } from 'react-router-dom';
+import { Alert, Badge, Button, Card, Col, Descriptions, Drawer, Empty, Form, Input, Layout, List, Menu, Modal, Row, Space, Statistic, Table, Tabs, Tag, Typography, message } from 'antd';
+import {
+  AlertOutlined, AuditOutlined, BellOutlined, DashboardOutlined, FileTextOutlined, LogoutOutlined, MedicineBoxOutlined, MenuOutlined,
+  SafetyCertificateOutlined, SettingOutlined, TeamOutlined, UserOutlined,
+} from '@ant-design/icons';
+import api, { err, H, listOf } from '../lib/api';
+import { ROLE, can, useSession } from '../lib/session';
+import { CLINICAL, GROUPS, RESOURCES } from '../lib/resources';
+import RecordList, { show } from '../components/RecordList';
+import { FieldItem, fromForm } from '../components/Fields';
+import { AuditPage, NotificationsPage, ReportsPage, SecurityPage, SettingsPage, StaffPage } from './AdminPages';
+
+const { Sider, Header, Content } = Layout;
+const { Title, Text, Paragraph } = Typography;
+
+// ------------------------------------------------------------------ shell
+function AppShell({ children }) {
+  const { me, signOut } = useSession();
+  const loc = useLocation();
+  const history = useHistory();
+  const [open, setOpen] = useState(false);
+  const [unread, setUnread] = useState(0);
+  useEffect(() => { api.get(H('/notifications')).then((r) => setUnread(listOf(r.data).filter((n) => !n.read).length)).catch(() => {}); }, [loc.pathname]);
+  const resItems = GROUPS.map((g) => {
+    const kids = Object.entries(RESOURCES).filter(([, c]) => c.group === g.key && c.read.includes(me.role)).map(([k, c]) => ({ key: `/app/r/${k}`, label: c.title }));
+    return kids.length ? { key: g.key, label: g.label, children: kids } : null;
+  }).filter(Boolean);
+  const items = [
+    { key: '/app', icon: <DashboardOutlined />, label: 'Dashboard' },
+    ...(can(me, ROLE.CLINICAL) || me.role === 'reception' ? [{ key: '/app/patients', icon: <MedicineBoxOutlined />, label: 'Patients' }] : []),
+    { key: 'records', icon: <FileTextOutlined />, label: 'Records', children: resItems },
+    { key: '/app/notifications', icon: <BellOutlined />, label: <span>Notifications {unread ? <Badge count={unread} size="small" /> : null}</span> },
+    ...(can(me, ROLE.GOV) ? [{ key: '/app/reports', icon: <AlertOutlined />, label: 'Reports' }, { key: '/app/audit', icon: <AuditOutlined />, label: 'Audit log' }] : []),
+    ...(can(me, ROLE.ADMIN) ? [{ key: '/app/staff', icon: <TeamOutlined />, label: 'Staff and invites' }, { key: '/app/settings', icon: <SettingOutlined />, label: 'Settings' }] : []),
+    { key: '/app/security', icon: <SafetyCertificateOutlined />, label: 'My security' },
+  ];
+  const menu = <Menu mode="inline" selectedKeys={[loc.pathname]} defaultOpenKeys={['records']} items={items} onClick={({ key }) => { if (key.startsWith('/')) { history.push(key); setOpen(false); } }} />;
+  return (
+    <Layout style={{ minHeight: '100vh' }}>
+      <Sider width={250} breakpoint="lg" collapsedWidth={0} trigger={null} className="app-sider">
+        <div className="sider-brand"><span className="logo-mark">+</span> {me.hospital?.name || 'Hospital'}</div>{menu}
+      </Sider>
+      <Layout>
+        <Header className="app-header">
+          <Button className="menu-btn" type="text" icon={<MenuOutlined />} onClick={() => setOpen(true)} aria-label="Menu" />
+          <span className="header-title">SafeTrack Hospital</span>
+          <Space>
+            <Text className="header-user"><UserOutlined /> {me.name} · {me.role_name}</Text>
+            <Button icon={<LogoutOutlined />} onClick={() => signOut()}>Sign out</Button>
+          </Space>
+        </Header>
+        {me.trial_ends_at && <Alert banner type="info" message={`Trial until ${show(me.trial_ends_at)}.`} />}
+        <Content className="app-content">{children}</Content>
+      </Layout>
+      <Drawer open={open} onClose={() => setOpen(false)} placement="left" width={260} title={me.hospital?.name}>{menu}</Drawer>
+    </Layout>
+  );
+}
+
+// ------------------------------------------------------------------ dashboard
+function Dashboard() {
+  const { me } = useSession();
+  const [a, setA] = useState(null);
+  const [h, setH] = useState(null);
+  const [e, setE] = useState(null);
+  useEffect(() => {
+    if (can(me, ROLE.CLINICAL)) api.get(H('/analytics')).then((r) => setA(r.data.data)).catch((x) => setE(err(x)));
+    api.get(H('/system-health')).then((r) => setH(r.data.data)).catch(() => {});
+  }, [me]);
+  const stat = (title, value, suffix) => <Col xs={12} md={6}><Card size="small"><Statistic title={title} value={value ?? '-'} suffix={value != null ? suffix : undefined} /></Card></Col>;
+  return (
+    <div>
+      <Title level={3}>Good to see you, {me.name.split(' ')[0]}</Title>
+      {e && <Alert type="error" showIcon message={e} style={{ marginBottom: 12 }} />}
+      {a && (
+        <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+          {stat('Patients', a.patients?.total)}
+          {stat('Bed occupancy', a.beds?.occupancy_pct, '%')}
+          {stat('Adverse events (30 days)', a.adverse_events_30d?.total)}
+          {stat('Open adverse events', a.adverse_events_30d?.open)}
+          {stat('Lab results pending', a.lab_results_pending)}
+          {stat('Imaging scheduled', a.imaging_scheduled)}
+          {stat('NEWS2 5 or more (30 days)', a.news2_5_or_more_30d)}
+          {stat('Active staff', a.staff)}
+        </Row>
+      )}
+      {h && (
+        <Card title="System health" size="small">
+          <Row gutter={[12, 12]}>
+            {stat('Uptime (30 days)', h.uptime ? parseFloat(h.uptime) : null, '%')}
+            {stat('Server response', h.responseTime ? parseInt(h.responseTime, 10) : null, 'ms')}
+            {stat('Signed in now', h.activeUsers)}
+            {stat('Open work items', h.pendingJobs)}
+          </Row>
+          <List size="small" style={{ marginTop: 12 }} dataSource={h.services} renderItem={(s) => (
+            <List.Item><Space><Tag color={s.status === 'operational' ? 'green' : s.status === 'warning' ? 'orange' : 'red'}>{s.status}</Tag><Text strong>{s.name}</Text><Text type="secondary">{s.detail}</Text></Space></List.Item>)} />
+        </Card>
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ patients
+const ADMIT_FIELDS = [
+  { name: 'first_name', label: 'First name', type: 'text', required: true }, { name: 'last_name', label: 'Last name', type: 'text', required: true },
+  { name: 'dob', label: 'Date of birth', type: 'date', required: true }, { name: 'gender', label: 'Sex', type: 'select', options: ['Female', 'Male', 'Other', 'Unknown'].map((x) => ({ value: x, label: x })) },
+  { name: 'phone', label: 'Phone', type: 'text' }, { name: 'department', label: 'Department', type: 'department_name', required: true },
+  { name: 'ward', label: 'Ward', type: 'text' }, { name: 'bed_number', label: 'Bed number', type: 'number', min: 1, max: 100000, required: true },
+  { name: 'diagnosis', label: 'Reason for admission', type: 'textarea' }, { name: 'allergies', label: 'Allergies', type: 'text' },
+  { name: 'emergency_contact', label: 'Emergency contact', type: 'text' }, { name: 'emergency_phone', label: 'Emergency phone', type: 'text' },
+];
+
+function Patients() {
+  const { me } = useSession();
+  const history = useHistory();
+  const [rows, setRows] = useState(null);
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [form] = Form.useForm();
+  const load = useCallback(() => { api.get(H('/patients')).then((r) => setRows(listOf(r.data, 'patients'))).catch((e) => { setRows([]); message.error(err(e)); }); }, []);
+  useEffect(() => { load(); }, [load]);
+  const admit = async () => {
+    const v = await form.validateFields();
+    setBusy(true);
+    try { await api.post(H('/patients/admit'), fromForm(ADMIT_FIELDS, v)); message.success('Patient admitted'); setOpen(false); form.resetFields(); load(); } catch (e) { message.error(err(e)); } finally { setBusy(false); }
+  };
+  const shown = (rows || []).filter((p) => !q || `${p.first_name} ${p.last_name} ${p.mrn}`.toLowerCase().includes(q.toLowerCase()));
+  return (
+    <Card title="Patients" extra={(can(me, ROLE.CLINICAL) || me.role === 'reception') && <Button type="primary" onClick={() => setOpen(true)}>Admit patient</Button>}>
+      <Input.Search allowClear placeholder="Name or MRN" style={{ width: 260, marginBottom: 12 }} onChange={(e) => setQ(e.target.value)} />
+      <Table rowKey="id" loading={rows === null} dataSource={shown} scroll={{ x: 'max-content' }} pagination={{ pageSize: 25, hideOnSinglePage: true }}
+        onRow={(r) => ({ onClick: () => history.push(`/app/patients/${r.id}`), style: { cursor: 'pointer' } })}
+        columns={[{ title: 'MRN', dataIndex: 'mrn' }, { title: 'Name', render: (_, r) => `${r.first_name || ''} ${r.last_name || ''}` },
+          { title: 'Department', dataIndex: 'department' }, { title: 'Bed', dataIndex: 'bed_number' }, { title: 'Status', dataIndex: 'status', render: (v) => <Tag>{v || '-'}</Tag> },
+          { title: 'Admitted', dataIndex: 'admission_date', render: show }]} />
+      <Modal open={open} title="Admit patient" onCancel={() => setOpen(false)} onOk={admit} okText="Admit" confirmLoading={busy} width={680} destroyOnClose>
+        <Form form={form} layout="vertical" requiredMark="optional"><Row gutter={12}>{ADMIT_FIELDS.map((f) => <Col xs={24} md={f.type === 'textarea' ? 24 : 12} key={f.name}><FieldItem f={f} /></Col>)}</Row></Form>
+      </Modal>
+    </Card>
+  );
+}
+
+const NEWS_COLOR = { low: 'green', 'low-medium': 'gold', medium: 'orange', high: 'red' };
+
+function PatientChart() {
+  const { id } = useParams();
+  const { me } = useSession();
+  const [p, setP] = useState(null);
+  const [e, setE] = useState(null);
+  const [key, setKey] = useState(0);
+  useEffect(() => { api.get(H(`/patients/${id}`)).then((r) => setP(r.data.data || r.data.patient || r.data)).catch((x) => setE(err(x))); }, [id, key]);
+  if (e) return <Alert type="error" showIcon message={e} />;
+  if (!p) return <Card loading />;
+  const clinicalRead = can(me, ROLE.CLINICAL);
+  const tabs = Object.entries(CLINICAL).map(([k, cfg]) => ({
+    key: k, label: cfg.title,
+    children: <RecordList key={`${k}-${key}`} cfg={{ ...cfg, list: cfg.list(id) }} listPath={cfg.list(id)} createExtra={{ patient_id: Number(id) }} clinical onChanged={() => setKey((x) => x)}
+      extraColumns={k === 'vitals' ? [{ title: 'NEWS2', key: 'news2', render: (_, r) => (r.news2 ? <Tag color={NEWS_COLOR[r.news2.risk]} title={r.news2.response}>{r.news2.score} · {r.news2.risk}</Tag> : <Text type="secondary">incomplete</Text>) }] : undefined} />,
+  }));
+  return (
+    <div>
+      <Card style={{ marginBottom: 12 }}>
+        <Title level={4} style={{ marginTop: 0 }}>{p.first_name} {p.last_name} <Text type="secondary" style={{ fontSize: 14 }}>MRN {p.mrn}</Text></Title>
+        <Descriptions size="small" column={{ xs: 1, sm: 2, md: 4 }} items={[
+          { key: 'dob', label: 'Date of birth', children: show(p.dob) }, { key: 'g', label: 'Sex', children: show(p.gender) },
+          { key: 'd', label: 'Department', children: show(p.department) }, { key: 'b', label: 'Bed', children: show(p.bed_number) },
+          { key: 's', label: 'Status', children: show(p.status) }, { key: 'a', label: 'Allergies', children: show(typeof p.allergies === 'object' ? JSON.stringify(p.allergies) : p.allergies) },
+        ]} />
+      </Card>
+      {clinicalRead ? <Card><Tabs items={tabs} /></Card> : <Alert type="info" showIcon message="Your role can see admission details but not the clinical record." />}
+      <Paragraph type="secondary" style={{ marginTop: 8, fontSize: 12 }}>Every view and change of this record is written to the hospital audit log. NEWS2 supports clinical judgement; it does not replace it.</Paragraph>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ records pages
+function ResourcePage() {
+  const { key } = useParams();
+  const { me } = useSession();
+  const cfg = RESOURCES[key];
+  const [stats, setStats] = useState(null);
+  const [resolve, setResolve] = useState(null);
+  const [form] = Form.useForm();
+  if (!cfg || !cfg.read.includes(me.role)) return <Empty description="This page is not available for your role." />;
+  const actions = (r, reload) => (
+    <>
+      {cfg.resolve && can(me, ROLE.GOV) && r.status !== 'resolved' && <Button size="small" onClick={() => { form.resetFields(); setResolve({ r, reload }); }}>Close</Button>}
+      {cfg.stats && <Button size="small" onClick={() => api.get(H(cfg.stats(r.id))).then((x) => setStats(x.data.data)).catch((x) => message.error(err(x)))}>Stats</Button>}
+    </>
+  );
+  const doResolve = async () => {
+    const v = await form.validateFields();
+    try { await api.patch(H(cfg.resolve(resolve.r.id)), v); message.success('Closed'); resolve.reload(); setResolve(null); } catch (e) { message.error(err(e)); }
+  };
+  return (
+    <Card title={cfg.title}>
+      <RecordList key={key} cfg={cfg} rowActions={cfg.resolve || cfg.stats ? actions : undefined} />
+      <Modal open={!!resolve} title="Close adverse event" onCancel={() => setResolve(null)} onOk={doResolve} okText="Close event" destroyOnClose>
+        <Form form={form} layout="vertical">
+          <Form.Item name="root_cause" label="Root cause" rules={[{ required: true, min: 5, message: 'Record the root cause' }]}><Input.TextArea autoSize={{ minRows: 2 }} /></Form.Item>
+          <Form.Item name="corrective_actions" label="Corrective actions" rules={[{ required: true, min: 5, message: 'Record the actions' }]}><Input.TextArea autoSize={{ minRows: 2 }} /></Form.Item>
+          <Form.Item name="preventive_measures" label="Preventive measures"><Input.TextArea autoSize={{ minRows: 2 }} /></Form.Item>
+        </Form>
+      </Modal>
+      <Modal open={!!stats} title={stats?.department} footer={null} onCancel={() => setStats(null)}>
+        {stats && <Descriptions column={1} size="small" items={Object.entries(stats).filter(([k]) => k !== 'department').map(([k, v]) => ({ key: k, label: k.replace(/_/g, ' '), children: show(v) }))} />}
+      </Modal>
+    </Card>
+  );
+}
+
+export default function AppArea() {
+  const { me } = useSession();
+  const loc = useLocation();
+  if (!me) return <Redirect to={`/login?next=${encodeURIComponent(loc.pathname)}`} />;
+  return (
+    <AppShell>
+      <Switch>
+        <Route exact path="/app"><Dashboard /></Route>
+        <Route exact path="/app/patients"><Patients /></Route>
+        <Route path="/app/patients/:id"><PatientChart /></Route>
+        <Route path="/app/r/:key"><ResourcePage /></Route>
+        <Route path="/app/staff"><StaffPage /></Route>
+        <Route path="/app/security"><SecurityPage /></Route>
+        <Route path="/app/audit"><AuditPage /></Route>
+        <Route path="/app/reports"><ReportsPage /></Route>
+        <Route path="/app/notifications"><NotificationsPage /></Route>
+        <Route path="/app/settings"><SettingsPage /></Route>
+        <Route><Empty description={<span>Page not found. <Link to="/app">Dashboard</Link></span>} /></Route>
+      </Switch>
+    </AppShell>
+  );
+}

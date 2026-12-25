@@ -1,0 +1,71 @@
+// Form fields from a resource definition, plus patient / department pickers scoped to this hospital.
+import React, { useEffect, useState } from 'react';
+import { DatePicker, Form, Input, InputNumber, Select, Switch } from 'antd';
+import dayjs from 'dayjs';
+import api, { H, listOf } from '../lib/api';
+
+let patientCache = null;
+let deptCache = null;
+export const resetPickers = () => { patientCache = null; deptCache = null; };
+
+export function PatientSelect({ value, onChange }) {
+  const [opts, setOpts] = useState(patientCache || []);
+  useEffect(() => {
+    if (patientCache) return;
+    api.get(H('/patients')).then((r) => { patientCache = listOf(r.data, 'patients').map((p) => ({ value: p.id, label: `${p.first_name || ''} ${p.last_name || ''} · ${p.mrn || ''}`.trim() })); setOpts(patientCache); }).catch(() => {});
+  }, []);
+  return <Select showSearch allowClear optionFilterProp="label" value={value} onChange={onChange} options={opts} placeholder="Search by name or MRN" />;
+}
+
+export function DepartmentSelect({ value, onChange, byName }) {
+  const [opts, setOpts] = useState(deptCache || []);
+  useEffect(() => {
+    if (deptCache) return;
+    api.get(H('/departments')).then((r) => { deptCache = listOf(r.data, 'departments'); setOpts(deptCache); }).catch(() => {});
+  }, []);
+  return <Select showSearch allowClear optionFilterProp="label" value={value} onChange={onChange}
+    options={opts.map((d) => ({ value: byName ? d.name : d.id, label: d.name }))} placeholder="Choose a department" />;
+}
+
+export function FieldItem({ f }) {
+  const rules = [];
+  if (f.required) rules.push({ required: true, message: `${f.label} is required` });
+  if (f.pattern) rules.push({ pattern: f.pattern, message: `${f.label} has the wrong format` });
+  if (f.max && (f.type === 'text' || f.type === 'textarea')) rules.push({ max: f.max, message: `${f.max} characters at most` });
+  let input;
+  switch (f.type) {
+    case 'textarea': input = <Input.TextArea autoSize={{ minRows: 2, maxRows: 10 }} maxLength={f.max || 8000} />; break;
+    case 'number': input = <InputNumber min={f.min} max={f.max} step={f.step || 1} style={{ width: '100%' }} />; break;
+    case 'date': input = <DatePicker style={{ width: '100%' }} format="D MMM YYYY" />; break;
+    case 'datetime': input = <DatePicker showTime style={{ width: '100%' }} format="D MMM YYYY HH:mm" />; break;
+    case 'select': input = <Select allowClear options={f.options} showSearch optionFilterProp="label" />; break;
+    case 'switch': return <Form.Item name={f.name} label={f.label} valuePropName="checked"><Switch /></Form.Item>;
+    case 'patient': input = <PatientSelect />; break;
+    case 'department': input = <DepartmentSelect />; break;
+    case 'department_name': input = <DepartmentSelect byName />; break;
+    default: input = <Input maxLength={f.max || 250} />;
+  }
+  return <Form.Item name={f.name} label={f.label} rules={rules}>{input}</Form.Item>;
+}
+
+// form values <-> API values
+export const toForm = (fields, row) => {
+  const v = {};
+  fields.forEach((f) => {
+    const x = row?.[f.name];
+    if (x == null) return;
+    v[f.name] = (f.type === 'date' || f.type === 'datetime') ? dayjs(x) : x;
+  });
+  return v;
+};
+export const fromForm = (fields, values) => {
+  const out = {};
+  fields.forEach((f) => {
+    if (!(f.name in values)) return;
+    const x = values[f.name];
+    if (x && (f.type === 'date')) out[f.name] = x.format('YYYY-MM-DD');
+    else if (x && f.type === 'datetime') out[f.name] = x.format('YYYY-MM-DDTHH:mm:ss');
+    else out[f.name] = x === undefined ? null : x;
+  });
+  return out;
+};
