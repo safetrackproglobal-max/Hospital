@@ -3,7 +3,7 @@ import { BrowserRouter, Route, Switch } from 'react-router-dom';
 import { ConfigProvider } from 'antd';
 import { SessionProvider } from './lib/session';
 import { AcceptInvite, ForgotPassword, Login, ResetPassword, Signup, VerifyEmail } from './pages/AuthPages';
-import { Features, Landing, SecurityPublic } from './pages/PublicPages';
+import { Contact, Features, Landing, SecurityPublic } from './pages/PublicPages';
 import AppArea from './pages/AppPages';
 
 export default function App() {
@@ -15,6 +15,7 @@ export default function App() {
             <Route exact path="/"><Landing /></Route>
             <Route path="/features"><Features /></Route>
             <Route path="/security"><SecurityPublic /></Route>
+            <Route path="/contact"><Contact /></Route>
             <Route path="/signup"><Signup /></Route>
             <Route path="/login"><Login /></Route>
             <Route path="/verify-email"><VerifyEmail /></Route>

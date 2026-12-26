@@ -153,28 +153,43 @@ function PatientChart() {
   const [e, setE] = useState(null);
   const [key, setKey] = useState(0);
   useEffect(() => { api.get(H(`/patients/${id}`)).then((r) => setP(r.data.data || r.data.patient || r.data)).catch((x) => setE(err(x))); }, [id, key]);
+  const [allergyRecs, setAllergyRecs] = useState([]);
+  useEffect(() => {
+    if (!can(me, ROLE.CLINICAL)) return;
+    api.get(H(CLINICAL.records.list(id))).then((r) => setAllergyRecs(listOf(r.data, 'records').filter((x) => String(x.record_type).toLowerCase() === 'allergy' && String(x.status || 'active').toLowerCase() === 'active').map((x) => x.title))).catch(() => setAllergyRecs([]));
+  }, [id, key, me]);
   if (e) return <Alert type="error" showIcon message={e} />;
   if (!p) return <Card loading />;
   const clinicalRead = can(me, ROLE.CLINICAL);
   const tabs = Object.entries(CLINICAL).map(([k, cfg]) => ({
     key: k, label: cfg.title,
     children: <RecordList key={`${k}-${key}`} cfg={{ ...cfg, list: cfg.list(id) }} listPath={cfg.list(id)} createExtra={{ patient_id: Number(id) }} clinical onChanged={() => setKey((x) => x)}
-      extraColumns={k === 'vitals' ? [{ title: 'NEWS2', key: 'news2', render: (_, r) => (r.news2 ? <Tag color={NEWS_COLOR[r.news2.risk]} title={r.news2.response}>{r.news2.score} · {r.news2.risk}</Tag> : <Text type="secondary">incomplete</Text>) }] : undefined} />,
+      extraColumns={k === 'vitals' ? [{ title: 'NEWS2', key: 'news2', width: 140, render: (_, r) => (r.news2 ? <Tag color={NEWS_COLOR[r.news2.risk]} title={r.news2.response}>{r.news2.score} · {r.news2.risk}</Tag> : <Text type="secondary">incomplete</Text>) }] : undefined} />,
   }));
   return (
     <div>
       <Card style={{ marginBottom: 12 }}>
         <Title level={4} style={{ marginTop: 0 }}>{p.first_name} {p.last_name} <Text type="secondary" style={{ fontSize: 14 }}>MRN {p.mrn}</Text></Title>
         <Descriptions size="small" column={{ xs: 1, sm: 2, md: 4 }} items={[
-          { key: 'dob', label: 'Date of birth', children: show(p.dob) }, { key: 'g', label: 'Sex', children: show(p.gender) },
+          { key: 'dob', label: 'Date of birth', children: p.dob ? String(p.dob).slice(0, 10).split('-').reverse().join('/') : show(p.dob) }, { key: 'g', label: 'Sex', children: show(p.gender) },
           { key: 'd', label: 'Department', children: show(p.department) }, { key: 'b', label: 'Bed', children: show(p.bed_number) },
-          { key: 's', label: 'Status', children: show(p.status) }, { key: 'a', label: 'Allergies', children: show(typeof p.allergies === 'object' ? JSON.stringify(p.allergies) : p.allergies) },
+          { key: 's', label: 'Status', children: show(p.status) }, { key: 'a', label: 'Allergies', children: allergyText(p.allergies, allergyRecs) },
         ]} />
       </Card>
       {clinicalRead ? <Card><Tabs items={tabs} /></Card> : <Alert type="info" showIcon message="Your role can see admission details but not the clinical record." />}
       <Paragraph type="secondary" style={{ marginTop: 8, fontSize: 12 }}>Every view and change of this record is written to the hospital audit log. NEWS2 supports clinical judgement; it does not replace it.</Paragraph>
     </div>
   );
+}
+
+// Allergies on the patient record: a list of names or objects; "None recorded" when empty (see History and allergies for full entries).
+function allergyText(a, recs = []) {
+  let own = [];
+  if (Array.isArray(a)) own = a.map((x) => (typeof x === 'object' && x ? [x.name || x.substance || x.allergen, x.reaction].filter(Boolean).join(': ') : String(x)));
+  else if (a && typeof a === 'object') own = Object.values(a).map(String);
+  else if (a) own = [String(a)];
+  const all = [...new Set([...own, ...recs].filter(Boolean))];
+  return all.length ? <Text type="danger" strong>{all.join(', ')}</Text> : 'None recorded';
 }
 
 // ------------------------------------------------------------------ records pages

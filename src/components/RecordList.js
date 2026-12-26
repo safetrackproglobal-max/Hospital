@@ -67,7 +67,7 @@ export default function RecordList({ cfg, listPath, createExtra, clinical, title
 
   const shown = useMemo(() => (rows || []).filter((r) => !q || JSON.stringify(r).toLowerCase().includes(q.toLowerCase())), [rows, q]);
   const columns = [
-    ...cfg.columns.map((c) => ({ title: (cfg.fields.find((f) => f.name === c) || {}).label || nice(c), dataIndex: c, key: c, render: (v) => show(v), ellipsis: true })),
+    ...cfg.columns.map((c) => ({ title: String((cfg.fields.find((f) => f.name === c) || {}).label || nice(c)).replace(/\s*\(e\.g\.[^)]*\)/, ''), dataIndex: c, key: c, render: (v) => show(v), ellipsis: true })),
     ...(extraColumns || []),
     ...(cfg.flags ? [{ title: '', key: 'flags', width: 150, render: (_, r) => cfg.flags.filter((f) => r[f]).map((f) => <Tag key={f} color={f === 'hazardous' ? 'gold' : 'red'}>{FLAG_TEXT[f] || nice(f)}</Tag>) }] : []),
     { title: '', key: 'act', width: 130, fixed: 'right', render: (_, r) => (
