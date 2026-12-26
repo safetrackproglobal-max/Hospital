@@ -1,5 +1,6 @@
 // Staff and invites, my security (sessions, password, recovery codes), audit log, reports, notifications, settings.
 import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Alert, Button, Card, DatePicker, Descriptions, Form, Input, List, Modal, Popconfirm, Select, Space, Switch, Table, Tabs, Tag, Typography, message } from 'antd';
 import api, { err, H, listOf } from '../lib/api';
 import { ROLE, can, useSession } from '../lib/session';
@@ -193,9 +194,10 @@ export function NotificationsPage() {
         </Form>
       )}
       <List loading={rows === null} dataSource={rows || []} locale={{ emptyText: 'No notifications.' }} renderItem={(n) => (
-        <List.Item actions={[!n.read && <Button size="small" key="r" onClick={() => api.patch(H(`/notifications/${n.id}/read`)).then(load)}>Mark read</Button>]}>
+        <List.Item actions={[n.url && n.url.startsWith('/app') && <Link key="o" to={n.url} onClick={() => { if (!n.read) api.patch(H(`/notifications/${n.id}/read`)).catch(() => {}); }}>Open</Link>,
+          !n.read && <Button size="small" key="r" onClick={() => api.patch(H(`/notifications/${n.id}/read`)).then(load)}>Mark read</Button>].filter(Boolean)}>
           <List.Item.Meta title={<Space>{!n.read && <Tag color="blue">new</Tag>}{n.priority && n.priority !== 'normal' && <Tag color={n.priority === 'urgent' ? 'red' : 'orange'}>{n.priority}</Tag>}{n.title}</Space>}
-            description={<><div>{n.message}</div><Text type="secondary" style={{ fontSize: 12 }}>{show(n.created_at)} · {n.created_by || ''}</Text></>} />
+            description={<><div>{n.message}</div><Text type="secondary" style={{ fontSize: 12 }}>{show(n.created_at)} · {n.created_by || 'SafeTrack Hospital'}</Text></>} />
         </List.Item>)} />
       <Text type="secondary" style={{ fontSize: 12 }}>{me.role_name}</Text>
     </Card>

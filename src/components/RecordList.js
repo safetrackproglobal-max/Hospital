@@ -9,7 +9,8 @@ import { useSession } from '../lib/session';
 import { FieldItem, fromForm, toForm } from './Fields';
 
 const { Text } = Typography;
-const FLAG_TEXT = { maintenance_overdue: 'Maintenance overdue', calibration_overdue: 'Calibration overdue', overdue: 'Overdue', review_overdue: 'Review overdue', hazardous: 'Hazardous', critical: 'Critical' };
+const FLAG_TEXT = { maintenance_overdue: 'Maintenance overdue', calibration_overdue: 'Calibration overdue', overdue: 'Overdue', review_overdue: 'Review overdue', hazardous: 'Hazardous', critical: 'Critical', low_stock: 'Low stock', out_of_stock: 'Out of stock', expiring_soon: 'Expiring soon', warranty_expiring: 'Warranty ending', warranty_expired: 'Warranty ended', due_soon: 'Due soon', triage_overdue: 'Triage overdue', candour_pending: 'Candour pending' };
+const FLAG_COLOR = { hazardous: 'gold', expiring_soon: 'gold', warranty_expiring: 'gold', due_soon: 'blue', warranty_expired: 'default' };
 const nice = (k) => k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 export const show = (v) => {
   if (v === true) return <Tag color="red">Yes</Tag>;
@@ -69,7 +70,7 @@ export default function RecordList({ cfg, listPath, createExtra, clinical, title
   const columns = [
     ...cfg.columns.map((c) => ({ title: String((cfg.fields.find((f) => f.name === c) || {}).label || nice(c)).replace(/\s*\(e\.g\.[^)]*\)/, ''), dataIndex: c, key: c, render: (v) => show(v), ellipsis: true })),
     ...(extraColumns || []),
-    ...(cfg.flags ? [{ title: '', key: 'flags', width: 150, render: (_, r) => cfg.flags.filter((f) => r[f]).map((f) => <Tag key={f} color={f === 'hazardous' ? 'gold' : 'red'}>{FLAG_TEXT[f] || nice(f)}</Tag>) }] : []),
+    ...(cfg.flags ? [{ title: '', key: 'flags', width: 190, render: (_, r) => <Space size={[4, 4]} wrap style={{ minWidth: 170 }}>{cfg.flags.filter((f) => r[f]).map((f) => <Tag key={f} color={FLAG_COLOR[f] || 'red'} style={{ marginInlineEnd: 0 }}>{FLAG_TEXT[f] || nice(f)}</Tag>)}</Space> }] : []),
     { title: '', key: 'act', width: 130, fixed: 'right', render: (_, r) => (
       <Space size={2}>
         {rowActions && rowActions(r, load)}

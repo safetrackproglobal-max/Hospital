@@ -252,7 +252,7 @@
 .mailcard { background: linear-gradient(150deg, #061833 0%, #0b3b74 100%); color: #c9d8ea; border-radius: 20px; padding: 32px; box-shadow: 0 24px 50px rgba(8, 30, 60, .2); }
 .mailcard h2 { color: #fff; font-size: 26px; }
 .mailcard-icon { font-size: 30px; color: #5eead4; margin-bottom: 14px; display: inline-flex; }
-.pub2 .mailcard-addr { display: inline-block; color: #fff; font-size: clamp(17px, 2.2vw, 22px); font-weight: 750; word-break: break-all; margin-bottom: 14px; text-decoration: none; border-bottom: 2px solid #5eead4; }
+.pub2 .mailcard-addr { display: inline-block; color: #fff; font-size: clamp(17px, 2.2vw, 22px); font-weight: 750; word-break: normal; margin-bottom: 14px; text-decoration: none; border-bottom: 2px solid #5eead4; }
 .warnbox { margin-top: 16px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .16); border-radius: 12px; padding: 12px 14px; font-size: 14px; display: flex; gap: 10px; align-items: flex-start; }
 .warnbox .anticon { color: #fbbf24; margin-top: 4px; }
 .topics { display: grid; gap: 14px; }
@@ -269,7 +269,7 @@
 .pub2 .pfoot a { color: #c9d8ea; text-decoration: none; }
 .pub2 .pfoot a:hover { color: #fff; }
 .pfoot-brand p { margin: 10px 0 8px; }
-.pub2 .pfoot-mail { color: #5eead4 !important; font-weight: 600; word-break: break-all; }
+.pub2 .pfoot-mail { color: #5eead4 !important; font-weight: 600; word-break: normal; overflow-wrap: normal; }
 .pfoot-base { max-width: 1140px; margin: 0 auto; padding: 18px 5vw 28px; border-top: 1px solid rgba(255, 255, 255, .08); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 13px; }
 .pfoot-base details { max-width: 640px; }
 .pfoot-base summary { cursor: pointer; color: #c9d8ea; }
@@ -285,3 +285,13 @@
   .reveal { opacity: 1; transform: none; }
   .ecg path { stroke-dashoffset: 0; }
 }
+.steps2.four { grid-template-columns: repeat(4, 1fr); }
+.steps2.four::before { left: 12%; right: 12%; }
+@media (max-width: 900px) { .steps2.four { grid-template-columns: 1fr 1fr; } .steps2.four::before { display: none; } }
+@media (max-width: 520px) { .steps2.four { grid-template-columns: 1fr; } }
+.mod h3 a { color: inherit; text-decoration: none; }
+.mod h3 a:hover { color: var(--blue); }
+.pfoot-in { grid-template-columns: 1.5fr 1fr 1fr 1fr 1fr; }
+@media (max-width: 980px) { .pfoot-in { grid-template-columns: 1fr 1fr 1fr; } .pfoot-brand { grid-column: span 3; } }
+@media (max-width: 600px) { .pfoot-in { grid-template-columns: 1fr 1fr; } .pfoot-brand { grid-column: span 2; } }
+.spot-wide.narrow { max-width: 560px; }

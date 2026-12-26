@@ -3,6 +3,10 @@
   <url><loc>https://hospital.safetrackproglobal.com/</loc><priority>1.0</priority></url>
   <url><loc>https://hospital.safetrackproglobal.com/features</loc><priority>0.8</priority></url>
   <url><loc>https://hospital.safetrackproglobal.com/security</loc><priority>0.8</priority></url>
+  <url><loc>https://hospital.safetrackproglobal.com/incident-reporting</loc><priority>0.8</priority></url>
+  <url><loc>https://hospital.safetrackproglobal.com/medical-equipment-maintenance</loc><priority>0.8</priority></url>
+  <url><loc>https://hospital.safetrackproglobal.com/hospital-asset-management</loc><priority>0.8</priority></url>
+  <url><loc>https://hospital.safetrackproglobal.com/staff-speak-up</loc><priority>0.8</priority></url>
   <url><loc>https://hospital.safetrackproglobal.com/contact</loc><priority>0.6</priority></url>
   <url><loc>https://hospital.safetrackproglobal.com/signup</loc><priority>0.7</priority></url>
 </urlset>

@@ -3,8 +3,9 @@ import { BrowserRouter, Route, Switch } from 'react-router-dom';
 import { ConfigProvider } from 'antd';
 import { SessionProvider } from './lib/session';
 import { AcceptInvite, ForgotPassword, Login, ResetPassword, Signup, VerifyEmail } from './pages/AuthPages';
-import { Contact, Features, Landing, SecurityPublic } from './pages/PublicPages';
+import { Contact, Features, Landing, SecurityPublic, SolutionPage, SOLUTIONS } from './pages/PublicPages';
 import AppArea from './pages/AppPages';
+import SpeakUpPublic from './pages/SpeakUpPublic';
 
 export default function App() {
   return (
@@ -16,6 +17,8 @@ export default function App() {
             <Route path="/features"><Features /></Route>
             <Route path="/security"><SecurityPublic /></Route>
             <Route path="/contact"><Contact /></Route>
+            <Route path="/speak-up/:token"><SpeakUpPublic /></Route>
+            {Object.keys(SOLUTIONS).map((k) => <Route key={k} path={`/${k}`}><SolutionPage slug={k} /></Route>)}
             <Route path="/signup"><Signup /></Route>
             <Route path="/login"><Login /></Route>
             <Route path="/verify-email"><VerifyEmail /></Route>

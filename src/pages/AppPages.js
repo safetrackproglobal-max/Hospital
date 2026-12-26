@@ -4,7 +4,7 @@ import { Link, Redirect, Route, Switch, useHistory, useLocation, useParams } fro
 import { Alert, Badge, Button, Card, Col, Descriptions, Drawer, Empty, Form, Input, Layout, List, Menu, Modal, Row, Space, Statistic, Table, Tabs, Tag, Typography, message } from 'antd';
 import {
   AlertOutlined, AuditOutlined, BellOutlined, DashboardOutlined, FileTextOutlined, LogoutOutlined, MedicineBoxOutlined, MenuOutlined,
-  SafetyCertificateOutlined, SettingOutlined, TeamOutlined, UserOutlined,
+  SafetyCertificateOutlined, SettingOutlined, SoundOutlined, TeamOutlined, ToolOutlined, UserOutlined, WarningOutlined,
 } from '@ant-design/icons';
 import api, { err, H, listOf } from '../lib/api';
 import { ROLE, can, useSession } from '../lib/session';
@@ -12,6 +12,7 @@ import { CLINICAL, GROUPS, RESOURCES } from '../lib/resources';
 import RecordList, { show } from '../components/RecordList';
 import { FieldItem, fromForm } from '../components/Fields';
 import { AuditPage, NotificationsPage, ReportsPage, SecurityPage, SettingsPage, StaffPage } from './AdminPages';
+import { AssetsPage, EquipmentPage, IncidentsPage, InventoryPage, MaintenancePage, OpsTiles, SpeakUpPage } from './OpsPages';
 
 const { Sider, Header, Content } = Layout;
 const { Title, Text, Paragraph } = Typography;
@@ -25,13 +26,17 @@ function AppShell({ children }) {
   const [unread, setUnread] = useState(0);
   useEffect(() => { api.get(H('/notifications')).then((r) => setUnread(listOf(r.data).filter((n) => !n.read).length)).catch(() => {}); }, [loc.pathname]);
   const resItems = GROUPS.map((g) => {
-    const kids = Object.entries(RESOURCES).filter(([, c]) => c.group === g.key && c.read.includes(me.role)).map(([k, c]) => ({ key: `/app/r/${k}`, label: c.title }));
+    const kids = Object.entries(RESOURCES).filter(([, c]) => c.group === g.key && !c.hidden && c.read.includes(me.role)).map(([k, c]) => ({ key: `/app/r/${k}`, label: c.title }));
     return kids.length ? { key: g.key, label: g.label, children: kids } : null;
   }).filter(Boolean);
   const items = [
     { key: '/app', icon: <DashboardOutlined />, label: 'Dashboard' },
     ...(can(me, ROLE.CLINICAL) || me.role === 'reception' ? [{ key: '/app/patients', icon: <MedicineBoxOutlined />, label: 'Patients' }] : []),
+    { key: '/app/incidents', icon: <WarningOutlined />, label: 'Incident reporting' },
     { key: 'records', icon: <FileTextOutlined />, label: 'Records', children: resItems },
+    { key: 'ops', icon: <ToolOutlined />, label: 'Equipment and stock', children: [
+      { key: '/app/maintenance', label: 'Equipment maintenance' }, { key: '/app/inventory', label: 'Inventory' }, { key: '/app/assets', label: 'Assets' }] },
+    { key: '/app/speak-up', icon: <SoundOutlined />, label: 'Speak up' },
     { key: '/app/notifications', icon: <BellOutlined />, label: <span>Notifications {unread ? <Badge count={unread} size="small" /> : null}</span> },
     ...(can(me, ROLE.GOV) ? [{ key: '/app/reports', icon: <AlertOutlined />, label: 'Reports' }, { key: '/app/audit', icon: <AuditOutlined />, label: 'Audit log' }] : []),
     ...(can(me, ROLE.ADMIN) ? [{ key: '/app/staff', icon: <TeamOutlined />, label: 'Staff and invites' }, { key: '/app/settings', icon: <SettingOutlined />, label: 'Settings' }] : []),
@@ -75,6 +80,7 @@ function Dashboard() {
     <div>
       <Title level={3}>Good to see you, {me.name.split(' ')[0]}</Title>
       {e && <Alert type="error" showIcon message={e} style={{ marginBottom: 12 }} />}
+      <OpsTiles />
       {a && (
         <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
           {stat('Patients', a.patients?.total)}
@@ -204,6 +210,7 @@ function ResourcePage() {
   const actions = (r, reload) => (
     <>
       {cfg.resolve && can(me, ROLE.GOV) && r.status !== 'resolved' && <Button size="small" onClick={() => { form.resetFields(); setResolve({ r, reload }); }}>Close</Button>}
+      {cfg.open && <Link to={cfg.open(r)}><Button size="small">Open</Button></Link>}
       {cfg.stats && <Button size="small" onClick={() => api.get(H(cfg.stats(r.id))).then((x) => setStats(x.data.data)).catch((x) => message.error(err(x)))}>Stats</Button>}
     </>
   );
@@ -213,7 +220,7 @@ function ResourcePage() {
   };
   return (
     <Card title={cfg.title}>
-      <RecordList key={key} cfg={cfg} rowActions={cfg.resolve || cfg.stats ? actions : undefined} />
+      <RecordList key={key} cfg={cfg} rowActions={cfg.resolve || cfg.stats || cfg.open ? actions : undefined} />
       <Modal open={!!resolve} title="Close adverse event" onCancel={() => setResolve(null)} onOk={doResolve} okText="Close event" destroyOnClose>
         <Form form={form} layout="vertical">
           <Form.Item name="root_cause" label="Root cause" rules={[{ required: true, min: 5, message: 'Record the root cause' }]}><Input.TextArea autoSize={{ minRows: 2 }} /></Form.Item>
@@ -239,6 +246,12 @@ export default function AppArea() {
         <Route exact path="/app/patients"><Patients /></Route>
         <Route path="/app/patients/:id"><PatientChart /></Route>
         <Route path="/app/r/:key"><ResourcePage /></Route>
+        <Route path="/app/incidents"><IncidentsPage /></Route>
+        <Route path="/app/inventory"><InventoryPage /></Route>
+        <Route path="/app/assets"><AssetsPage /></Route>
+        <Route path="/app/maintenance"><MaintenancePage /></Route>
+        <Route path="/app/equipment/:id"><EquipmentPage /></Route>
+        <Route path="/app/speak-up"><SpeakUpPage /></Route>
         <Route path="/app/staff"><StaffPage /></Route>
         <Route path="/app/security"><SecurityPage /></Route>
         <Route path="/app/audit"><AuditPage /></Route>

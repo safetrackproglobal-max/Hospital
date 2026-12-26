@@ -27,6 +27,12 @@ export function DepartmentSelect({ value, onChange, byName }) {
     options={opts.map((d) => ({ value: byName ? d.name : d.id, label: d.name }))} placeholder="Choose a department" />;
 }
 
+export function RecordSelect({ value, onChange, path, label = (r) => r.name, placeholder }) {
+  const [opts, setOpts] = useState([]);
+  useEffect(() => { api.get(H(path)).then((r) => setOpts(listOf(r.data).map((x) => ({ value: x.id, label: label(x) })))).catch(() => {}); }, [path]);   // eslint-disable-line react-hooks/exhaustive-deps
+  return <Select showSearch allowClear optionFilterProp="label" value={value} onChange={onChange} options={opts} placeholder={placeholder || 'Choose'} />;
+}
+
 export function FieldItem({ f }) {
   const rules = [];
   if (f.required) rules.push({ required: true, message: `${f.label} is required` });
@@ -39,13 +45,16 @@ export function FieldItem({ f }) {
     case 'date': input = <DatePicker style={{ width: '100%' }} format="D MMM YYYY" />; break;
     case 'datetime': input = <DatePicker showTime style={{ width: '100%' }} format="D MMM YYYY HH:mm" />; break;
     case 'select': input = <Select allowClear options={f.options} showSearch optionFilterProp="label" />; break;
-    case 'switch': return <Form.Item name={f.name} label={f.label} valuePropName="checked"><Switch /></Form.Item>;
+    case 'switch': return <Form.Item name={f.name} label={f.label} extra={f.extra} valuePropName="checked"><Switch /></Form.Item>;
     case 'patient': input = <PatientSelect />; break;
     case 'department': input = <DepartmentSelect />; break;
     case 'department_name': input = <DepartmentSelect byName />; break;
+    case 'equipment': input = <RecordSelect path="/equipment" label={(r) => `${r.name}${r.asset_tag ? ` · ${r.asset_tag}` : ''}${r.location ? ` · ${r.location}` : ''}`} placeholder="Choose equipment" />; break;
+    case 'asset': input = <RecordSelect path="/assets" label={(r) => `${r.name}${r.asset_tag ? ` · ${r.asset_tag}` : ''}`} placeholder="Choose an asset" />; break;
+    case 'multiselect': input = <Select mode="multiple" allowClear options={f.options} optionFilterProp="label" />; break;
     default: input = <Input maxLength={f.max || 250} />;
   }
-  return <Form.Item name={f.name} label={f.label} rules={rules}>{input}</Form.Item>;
+  return <Form.Item name={f.name} label={f.label} extra={f.extra} rules={rules}>{input}</Form.Item>;
 }
 
 // form values <-> API values
