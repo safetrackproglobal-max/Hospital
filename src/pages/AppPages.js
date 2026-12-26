@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link, Redirect, Route, Switch, useHistory, useLocation, useParams } from 'react-router-dom';
 import { Alert, Badge, Button, Card, Col, Descriptions, Drawer, Empty, Form, Input, Layout, List, Menu, Modal, Row, Space, Statistic, Table, Tabs, Tag, Typography, message } from 'antd';
 import {
-  AlertOutlined, AuditOutlined, BellOutlined, DashboardOutlined, FileTextOutlined, LogoutOutlined, MedicineBoxOutlined, MenuOutlined,
+  AlertOutlined, AreaChartOutlined, AuditOutlined, BellOutlined, DashboardOutlined, FileTextOutlined, LogoutOutlined, MedicineBoxOutlined, MenuOutlined,
   SafetyCertificateOutlined, SettingOutlined, SoundOutlined, TeamOutlined, ToolOutlined, UserOutlined, WarningOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
@@ -15,6 +15,7 @@ import { FieldItem, fromForm } from '../components/Fields';
 import { AuditPage, NotificationsPage, ReportsPage, SecurityPage, SettingsPage, StaffPage } from './AdminPages';
 import { AssetsPage, EquipmentPage, IncidentsPage, InventoryPage, MaintenancePage, OpsTiles, SpeakUpPage } from './OpsPages';
 import { ALLERGY_TAG, MarTab, MedicationRound, MedicationSafety, MedTile } from './MedsPages';
+import AnalysisPage from './AnalysisPage';
 
 const { Sider, Header, Content } = Layout;
 const { Title, Text, Paragraph } = Typography;
@@ -43,6 +44,7 @@ function AppShell({ children }) {
       { key: '/app/maintenance', label: 'Equipment maintenance' }, { key: '/app/inventory', label: 'Inventory' }, { key: '/app/assets', label: 'Assets' }] },
     { key: '/app/speak-up', icon: <SoundOutlined />, label: 'Speak up' },
     { key: '/app/notifications', icon: <BellOutlined />, label: <span>Notifications {unread ? <Badge count={unread} size="small" /> : null}</span> },
+    ...([...ROLE.GOV, 'pharmacist', 'infection_control'].includes(me.role) ? [{ key: '/app/analysis', icon: <AreaChartOutlined />, label: 'Analysis' }] : []),
     ...(can(me, ROLE.GOV) ? [{ key: '/app/reports', icon: <AlertOutlined />, label: 'Reports' }, { key: '/app/audit', icon: <AuditOutlined />, label: 'Audit log' }] : []),
     ...(can(me, ROLE.ADMIN) ? [{ key: '/app/staff', icon: <TeamOutlined />, label: 'Staff and invites' }, { key: '/app/settings', icon: <SettingOutlined />, label: 'Settings' }] : []),
     { key: '/app/security', icon: <SafetyCertificateOutlined />, label: 'My security' },
@@ -306,6 +308,7 @@ export default function AppArea() {
         <Route path="/app/equipment/:id"><EquipmentPage /></Route>
         <Route path="/app/speak-up"><SpeakUpPage /></Route>
         <Route path="/app/medication-round"><MedicationRound /></Route>
+        <Route path="/app/analysis"><AnalysisPage /></Route>
         <Route path="/app/medication-safety"><MedicationSafety /></Route>
         <Route path="/app/staff"><StaffPage /></Route>
         <Route path="/app/security"><SecurityPage /></Route>

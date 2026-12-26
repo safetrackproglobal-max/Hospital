@@ -2,7 +2,7 @@
   "framework": "create-react-app",
   "buildCommand": "npm run build",
   "outputDirectory": "build",
-  "rewrites": [{ "source": "/((?!static/|favicon|robots.txt|sitemap.xml|manifest.json).*)", "destination": "/index.html" }],
+  "rewrites": [{ "source": "/((?!static/|favicon|robots.txt|sitemap.xml|manifest.json).*)", "destination": "/app.html" }],
   "headers": [
     {
       "source": "/(.*)",

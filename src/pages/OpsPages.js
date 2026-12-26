@@ -67,7 +67,7 @@ export function IncidentsPage() {
   const [opts, setOpts] = useState(null);
   const qs = new URLSearchParams(useLocation().search);
   const [q, setQ] = useState('');
-  const [status, setStatus] = useState();
+  const [status, setStatus] = useState(qs.get('status') || undefined);
   const [category, setCategory] = useState(qs.get('category') || undefined);
   const [reporting, setReporting] = useState(qs.get('report') === '1');
   const [openRow, setOpenRow] = useState(null);
