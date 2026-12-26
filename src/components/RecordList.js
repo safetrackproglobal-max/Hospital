@@ -22,7 +22,7 @@ export const show = (v) => {
   return s.length > 90 ? `${s.slice(0, 90)}…` : s;
 };
 
-export default function RecordList({ cfg, listPath, createExtra, clinical, title, onChanged, extraColumns, rowActions }) {
+export default function RecordList({ cfg, listPath, createExtra, clinical, title, onChanged, extraColumns, rowActions, autoAdd }) {
   const { me } = useSession();
   const [rows, setRows] = useState(null);
   const [error, setError] = useState(null);
@@ -42,13 +42,32 @@ export default function RecordList({ cfg, listPath, createExtra, clinical, title
     api.get(url(path)).then((r) => setRows(listOf(r.data, cfg.listKey))).catch((e) => { setRows([]); setError(err(e)); });
   }, [path, cfg.listKey]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (autoAdd && canCreate) setEdit(null); }, [autoAdd, canCreate]);
   useEffect(() => { if (edit !== undefined) { form.resetFields(); form.setFieldsValue(edit ? toForm(cfg.fields, edit) : {}); } }, [edit, form, cfg.fields]);
 
+  const [conflict, setConflict] = useState(null);
+  const [overrideReason, setOverrideReason] = useState('');
+  const send = async (body, isEdit, row) => {
+    setBusy(true);
+    try {
+      const res = isEdit ? await api.put(url(cfg.item(row.id)), body) : await api.post(url(cfg.create), body);
+      const saved = res?.data?.data || {};
+      message.success(saved.pharmacist_notified_at && body.allergy_override_reason
+        ? `Saved. Pharmacist notified at ${dayjs(saved.pharmacist_notified_at + 'Z').format('HH:mm')}: awaiting review.` : 'Saved');
+      setEdit(undefined); setConflict(null); setOverrideReason(''); load(); onChanged && onChanged();
+    } catch (e) {
+      const d = e?.response?.data;
+      if (cfg.conflicts && d && ['ALLERGY_CONFLICT', 'ALLERGY_CAUTION'].includes(d.code)) { setConflict({ d, body, isEdit, row }); setOverrideReason(''); }
+      else message.error(err(e));
+    } finally { setBusy(false); }
+  };
   const save = async () => {
-    const values = await form.validateFields();
+    const values = await form.validateFields().catch(() => null);           // the form shows what is missing
+    if (!values) return;
     const body = { ...fromForm(cfg.fields, values), ...(createExtra || {}) };
     if (cfg.withHospital) body.hospital_id = me.hospital.id;
     if (edit && edit.version) body.version = edit.version;
+    if (cfg.conflicts) return send(body, !!edit, edit);
     setBusy(true);
     try {
       if (edit) await api.put(url(cfg.item(edit.id)), body); else await api.post(url(cfg.create), body);
@@ -102,6 +121,24 @@ export default function RecordList({ cfg, listPath, createExtra, clinical, title
         onCancel={() => { setDelRow(null); setReason(''); }} onOk={() => remove(delRow, reason.trim())}>
         <Alert type="info" showIcon message="Clinical records are never deleted. The record stays in the history with your reason." style={{ marginBottom: 12 }} />
         <Input.TextArea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason, e.g. wrong patient selected" maxLength={300} autoSize={{ minRows: 2 }} />
+      </Modal>
+      <Modal open={!!conflict} title={conflict?.d.code === 'ALLERGY_CONFLICT' ? 'Allergy conflict' : 'Check before prescribing'} onCancel={() => setConflict(null)}
+        okText={conflict?.d.code === 'ALLERGY_CONFLICT' ? 'Prescribe anyway' : 'I have checked: prescribe'} cancelText="Go back and change it"
+        okButtonProps={{ danger: conflict?.d.code === 'ALLERGY_CONFLICT', disabled: conflict?.d.needs === 'reason' && overrideReason.trim().length < 10, loading: busy }}
+        onOk={() => send({ ...conflict.body, ...(conflict.d.needs === 'reason' ? { allergy_override_reason: overrideReason.trim() } : { caution_acknowledged: true, caution_note: overrideReason.trim() || undefined }) }, conflict.isEdit, conflict.row)}>
+        {conflict && <>
+          <Alert type={conflict.d.code === 'ALLERGY_CONFLICT' ? 'error' : 'warning'} showIcon message={conflict.d.error} style={{ marginBottom: 12 }} />
+          {(conflict.d.matches || []).map((m, i) => <div key={i} style={{ marginBottom: 6 }}><Tag color={m.level === 'allergy' ? 'red' : 'gold'}>{m.level === 'allergy' ? 'Allergy' : 'Caution'}</Tag>
+            {m.allergen && <Text strong>{m.allergen}: </Text>}<Text>{m.note}</Text></div>)}
+          {conflict.d.needs === 'reason' ? <>
+            <Text type="secondary">Why must it still be given? The reason, your name and the time are recorded, and the pharmacists are notified at once to review it.</Text>
+            <Input.TextArea value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} autoSize={{ minRows: 2 }} maxLength={1000} style={{ marginTop: 6 }} placeholder="At least 10 characters" />
+          </> : <>
+            <Text type="secondary">Note for the record (optional): why it is still the right choice.</Text>
+            <Input.TextArea value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} autoSize={{ minRows: 2 }} maxLength={500} style={{ marginTop: 6 }} />
+          </>}
+          <Text type="secondary" style={{ display: 'block', marginTop: 10, fontSize: 12 }}>This check supports clinical judgement and pharmacist review; it does not replace them.</Text>
+        </>}
       </Modal>
       <Drawer open={!!hist} onClose={() => setHist(null)} title="Record history" width={Math.min(560, window.innerWidth)}>
         {hist && <Timeline items={[...hist.versions.map((v) => ({ color: 'gray', children: <div><Text strong>Version {v.version}</Text> <Text type="secondary">{show(v.changed_at)} · {v.changed_by || ''}</Text><div style={{ fontSize: 12 }}>{Object.entries(v).filter(([k]) => !['version', 'changed_at', 'changed_by', 'status'].includes(k)).map(([k, x]) => <div key={k}>{nice(k)}: {show(x)}</div>)}</div></div> })),

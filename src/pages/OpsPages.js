@@ -65,16 +65,18 @@ export function IncidentsPage() {
   const [rows, setRows] = useState(null);
   const [sum, setSum] = useState(null);
   const [opts, setOpts] = useState(null);
+  const qs = new URLSearchParams(useLocation().search);
   const [q, setQ] = useState('');
   const [status, setStatus] = useState();
-  const [reporting, setReporting] = useState(false);
+  const [category, setCategory] = useState(qs.get('category') || undefined);
+  const [reporting, setReporting] = useState(qs.get('report') === '1');
   const [openRow, setOpenRow] = useState(null);
   const load = useCallback(() => {
     api.get(H('/incidents')).then((r) => setRows(listOf(r.data))).catch((e) => { setRows([]); message.error(err(e)); });
     if (gov) api.get(H('/incidents/summary')).then((r) => setSum(r.data.data)).catch(() => {});
   }, [gov]);
   useEffect(() => { load(); api.get(H('/incidents/options')).then((r) => setOpts(r.data.data)).catch(() => {}); }, [load]);
-  const shown = (rows || []).filter((r) => (!status || r.status === status) && (!q || JSON.stringify(r).toLowerCase().includes(q.toLowerCase())));
+  const shown = (rows || []).filter((r) => (!status || r.status === status) && (!category || r.category === category) && (!q || JSON.stringify(r).toLowerCase().includes(q.toLowerCase())));
   const cols = [
     { title: 'Reference', dataIndex: 'reference', key: 'ref', render: (v, r) => <Button type="link" size="small" onClick={() => setOpenRow(r)} style={{ padding: 0 }}>{v}</Button> },
     { title: 'What happened', dataIndex: 'title', key: 't', ellipsis: true },
@@ -113,6 +115,7 @@ export function IncidentsPage() {
         <Space style={{ marginBottom: 12 }} wrap>
           <Input.Search allowClear placeholder="Search" style={{ width: 220 }} onChange={(e) => setQ(e.target.value)} />
           <Select allowClear placeholder="Any status" style={{ width: 180 }} value={status} onChange={setStatus} options={opt(opts?.statuses || [])} />
+          <Select allowClear showSearch placeholder="Any category" style={{ width: 220 }} value={category} onChange={setCategory} options={opt(opts?.categories || [])} />
           <Button icon={<ReloadOutlined />} onClick={load} aria-label="Reload" />
         </Space>
         <Table rowKey="id" size="middle" loading={rows === null} dataSource={shown} columns={cols} scroll={{ x: 'max-content' }} pagination={{ pageSize: 20, hideOnSinglePage: true }}
@@ -429,7 +432,7 @@ export function MaintenancePage() {
   const canDo = MAINT.includes(me.role);
   const [sum, setSum] = useState(null);
   const [k, setK] = useState(0);
-  const [fault, setFault] = useState(false);
+  const [fault, setFault] = useState(new URLSearchParams(window.location.search).get('fault') === '1');
   const [wo, setWo] = useState(null);
   useEffect(() => { api.get(H('/maintenance/summary')).then((r) => setSum(r.data.data)).catch(() => {}); }, [k]);
   const generate = async () => {

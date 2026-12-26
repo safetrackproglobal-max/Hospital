@@ -52,6 +52,8 @@ export function FieldItem({ f }) {
     case 'equipment': input = <RecordSelect path="/equipment" label={(r) => `${r.name}${r.asset_tag ? ` · ${r.asset_tag}` : ''}${r.location ? ` · ${r.location}` : ''}`} placeholder="Choose equipment" />; break;
     case 'asset': input = <RecordSelect path="/assets" label={(r) => `${r.name}${r.asset_tag ? ` · ${r.asset_tag}` : ''}`} placeholder="Choose an asset" />; break;
     case 'multiselect': input = <Select mode="multiple" allowClear options={f.options} optionFilterProp="label" />; break;
+    case 'times': input = <Select mode="tags" allowClear tokenSeparators={[',', ' ']} placeholder="e.g. 08:00, 14:00, 20:00"
+      options={['00:00', '02:00', '06:00', '07:30', '08:00', '10:00', '12:00', '12:30', '14:00', '16:00', '17:30', '18:00', '20:00', '22:00'].map((x) => ({ value: x, label: x }))} />; break;
     default: input = <Input maxLength={f.max || 250} />;
   }
   return <Form.Item name={f.name} label={f.label} extra={f.extra} rules={rules}>{input}</Form.Item>;

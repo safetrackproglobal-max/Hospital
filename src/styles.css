@@ -58,3 +58,6 @@ body { margin: 0; background: #f4f7fb; color: #1f2933; }
 .speak-two > .ant-space-item { flex: 1 1 220px; }
 .speak-keys { text-align: left; display: inline-block; background: #f6f8fb; border-radius: 12px; padding: 16px 20px; }
 .speak-key { font-family: ui-monospace, Consolas, monospace; font-size: 20px; font-weight: 700; color: #0b2545; letter-spacing: 1px; margin-bottom: 8px; word-break: break-all; }
+.slot { margin-inline-end: 0 !important; }
+.slot-click { cursor: pointer; }
+.slot-click:hover { filter: brightness(0.95); box-shadow: 0 0 0 2px rgba(11, 92, 171, .25); }

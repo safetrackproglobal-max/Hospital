@@ -6,6 +6,7 @@ import {
   AlertOutlined, AuditOutlined, BellOutlined, DashboardOutlined, FileTextOutlined, LogoutOutlined, MedicineBoxOutlined, MenuOutlined,
   SafetyCertificateOutlined, SettingOutlined, SoundOutlined, TeamOutlined, ToolOutlined, UserOutlined, WarningOutlined,
 } from '@ant-design/icons';
+import dayjs from 'dayjs';
 import api, { err, H, listOf } from '../lib/api';
 import { ROLE, can, useSession } from '../lib/session';
 import { CLINICAL, GROUPS, RESOURCES } from '../lib/resources';
@@ -13,6 +14,7 @@ import RecordList, { show } from '../components/RecordList';
 import { FieldItem, fromForm } from '../components/Fields';
 import { AuditPage, NotificationsPage, ReportsPage, SecurityPage, SettingsPage, StaffPage } from './AdminPages';
 import { AssetsPage, EquipmentPage, IncidentsPage, InventoryPage, MaintenancePage, OpsTiles, SpeakUpPage } from './OpsPages';
+import { ALLERGY_TAG, MarTab, MedicationRound, MedicationSafety, MedTile } from './MedsPages';
 
 const { Sider, Header, Content } = Layout;
 const { Title, Text, Paragraph } = Typography;
@@ -33,6 +35,9 @@ function AppShell({ children }) {
     { key: '/app', icon: <DashboardOutlined />, label: 'Dashboard' },
     ...(can(me, ROLE.CLINICAL) || me.role === 'reception' ? [{ key: '/app/patients', icon: <MedicineBoxOutlined />, label: 'Patients' }] : []),
     { key: '/app/incidents', icon: <WarningOutlined />, label: 'Incident reporting' },
+    ...(can(me, ROLE.CLINICAL) ? [{ key: 'meds', icon: <MedicineBoxOutlined />, label: 'Medicines', children: [
+      { key: '/app/medication-round', label: 'Medication round' },
+      ...([...ROLE.GOV, 'pharmacist'].includes(me.role) ? [{ key: '/app/medication-safety', label: 'Medication safety' }] : [])] }] : []),
     { key: 'records', icon: <FileTextOutlined />, label: 'Records', children: resItems },
     { key: 'ops', icon: <ToolOutlined />, label: 'Equipment and stock', children: [
       { key: '/app/maintenance', label: 'Equipment maintenance' }, { key: '/app/inventory', label: 'Inventory' }, { key: '/app/assets', label: 'Assets' }] },
@@ -80,11 +85,14 @@ function Dashboard() {
     <div>
       <Title level={3}>Good to see you, {me.name.split(' ')[0]}</Title>
       {e && <Alert type="error" showIcon message={e} style={{ marginBottom: 12 }} />}
+      <QuickActions />
+      {can(me, ROLE.CLINICAL) && <News2Now />}
+      {['nurse', 'doctor', 'medical_director', 'pharmacist'].includes(me.role) && <MedTile />}
       <OpsTiles />
       {a && (
         <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
           {stat('Patients', a.patients?.total)}
-          {stat('Bed occupancy', a.beds?.occupancy_pct, '%')}
+          {a.beds?.total ? stat('Bed occupancy', a.beds.occupancy_pct, '%') : <Col xs={12} md={6}><Card size="small"><Statistic title="Bed occupancy" value="No beds set up" valueStyle={{ fontSize: 18 }} /></Card></Col>}
           {stat('Adverse events (30 days)', a.adverse_events_30d?.total)}
           {stat('Open adverse events', a.adverse_events_30d?.open)}
           {stat('Lab results pending', a.lab_results_pending)}
@@ -96,7 +104,8 @@ function Dashboard() {
       {h && (
         <Card title="System health" size="small">
           <Row gutter={[12, 12]}>
-            {stat('Uptime (30 days)', h.uptime ? parseFloat(h.uptime) : null, '%')}
+            <Col xs={12} md={6}><Card size="small"><Statistic title={<span title={h.uptime_method || ''}>Uptime (30 days, self-measured)</span>} value={h.uptime ? parseFloat(h.uptime) : 'Measuring'}
+              suffix={h.uptime ? '%' : undefined} valueStyle={h.uptime ? undefined : { fontSize: 18 }} /></Card></Col>
             {stat('Server response', h.responseTime ? parseInt(h.responseTime, 10) : null, 'ms')}
             {stat('Signed in now', h.activeUsers)}
             {stat('Open work items', h.pendingJobs)}
@@ -106,6 +115,35 @@ function Dashboard() {
         </Card>
       )}
     </div>
+  );
+}
+
+function QuickActions() {
+  const history = useHistory();
+  return (
+    <Space wrap style={{ marginBottom: 16 }}>
+      <Button type="primary" icon={<WarningOutlined />} onClick={() => history.push('/app/incidents?report=1')}>Report an incident</Button>
+      <Button onClick={() => history.push('/app/r/adverse-events?add=1')}>Record an adverse event</Button>
+      <Button icon={<ToolOutlined />} onClick={() => history.push('/app/maintenance?fault=1')}>Report a fault</Button>
+      <Button icon={<SoundOutlined />} onClick={() => history.push('/app/speak-up')}>Raise a concern</Button>
+    </Space>
+  );
+}
+
+function News2Now() {
+  const [d, setD] = useState(null);
+  useEffect(() => { api.get(H('/news2/current')).then((r) => setD(r.data.data)).catch(() => {}); }, []);
+  if (!d) return null;
+  return (
+    <Card size="small" style={{ marginBottom: 16 }} className={d.count ? 'stat-warn' : ''}
+      title={<Space><AlertOutlined />Patients with NEWS2 5 or more now: <Text strong>{d.count}</Text></Space>}>
+      {d.count === 0 ? <Text type="secondary">No admitted patient's latest observations score 5 or more.</Text> : (
+        <List size="small" dataSource={d.patients} renderItem={(x) => (
+          <List.Item actions={[<Link key="o" to={`/app/patients/${x.patient_id}`}>Open chart</Link>]}>
+            <Space wrap><Tag color={x.score >= 7 ? 'red' : 'orange'}>NEWS2 {x.score} · {x.risk}</Tag><Text strong>{x.patient}</Text>
+              <Text type="secondary">{[x.mrn, x.department, x.bed ? `bed ${x.bed}` : null].filter(Boolean).join(' · ')} · {x.hours_ago} h ago</Text></Space>
+          </List.Item>)} />)}
+    </Card>
   );
 }
 
@@ -167,11 +205,26 @@ function PatientChart() {
   if (e) return <Alert type="error" showIcon message={e} />;
   if (!p) return <Card loading />;
   const clinicalRead = can(me, ROLE.CLINICAL);
-  const tabs = Object.entries(CLINICAL).map(([k, cfg]) => ({
-    key: k, label: cfg.title,
-    children: <RecordList key={`${k}-${key}`} cfg={{ ...cfg, list: cfg.list(id) }} listPath={cfg.list(id)} createExtra={{ patient_id: Number(id) }} clinical onChanged={() => setKey((x) => x)}
-      extraColumns={k === 'vitals' ? [{ title: 'NEWS2', key: 'news2', width: 140, render: (_, r) => (r.news2 ? <Tag color={NEWS_COLOR[r.news2.risk]} title={r.news2.response}>{r.news2.score} · {r.news2.risk}</Tag> : <Text type="secondary">incomplete</Text>) }] : undefined} />,
-  }));
+  const medCols = [{ title: 'Checks', key: 'chk', width: 230, render: (_, r) => <Space size={[4, 4]} wrap>
+    {r.allergy_status && <Tag color={ALLERGY_TAG[r.allergy_status]?.[0]} title={(r.allergy_check?.matches || []).map((m) => m.note).join(' ')}>{ALLERGY_TAG[r.allergy_status]?.[1]}</Tag>}
+    {r.verified ? <Tag color="green">Verified by {r.verified_by} {dayjs(r.verified_at + 'Z').format('D MMM HH:mm')}</Tag>
+      : r.awaiting_pharmacist ? <Tag color="blue">Pharmacist notified {dayjs(r.pharmacist_notified_at + 'Z').format('D MMM HH:mm')}: awaiting review</Tag> : <Tag>Not verified</Tag>}
+    {r.prn ? <Tag color="blue">PRN</Tag> : r.dose_times?.length ? <Tag>{r.dose_times.join(' ')}</Tag> : null}</Space> }];
+  const medActions = (r, reload) => (!r.verified && !r.entered_in_error ? (me.role === 'pharmacist'
+    ? <Button size="small" onClick={() => api.post(H(`/prescriptions/${r.id}/verify`)).then(() => { message.success('Verified'); reload(); }).catch((x) => message.error(err(x)))}>Verify</Button>
+    : !r.awaiting_pharmacist && ['doctor', 'medical_director', 'nurse', ...ROLE.GOV].includes(me.role) && (
+      <Button size="small" onClick={() => api.post(H(`/prescriptions/${r.id}/notify-pharmacist`)).then((x) => { message.success(`Pharmacist notified at ${dayjs(x.data.data.pharmacist_notified_at + 'Z').format('HH:mm')}: awaiting review`); reload(); }).catch((x) => message.error(err(x)))}>Ask pharmacist</Button>)) : null);
+  const tabs = [];
+  Object.entries(CLINICAL).forEach(([k, cfg]) => {
+    tabs.push({
+      key: k, label: cfg.title,
+      children: <RecordList key={`${k}-${key}`} cfg={{ ...cfg, list: cfg.list(id) }} listPath={cfg.list(id)} createExtra={{ patient_id: Number(id) }} clinical onChanged={() => setKey((x) => x)}
+        rowActions={k === 'medications' ? medActions : undefined}
+        extraColumns={k === 'vitals' ? [{ title: 'NEWS2', key: 'news2', width: 140, render: (_, r) => (r.news2 ? <Tag color={NEWS_COLOR[r.news2.risk]} title={r.news2.response}>{r.news2.score} · {r.news2.risk}</Tag> : <Text type="secondary">incomplete</Text>) }]
+          : k === 'medications' ? medCols : undefined} />,
+    });
+    if (k === 'medications') tabs.push({ key: 'mar', label: 'Medication record', children: <MarTab patientId={id} /> });
+  });
   return (
     <div>
       <Card style={{ marginBottom: 12 }}>
@@ -220,7 +273,7 @@ function ResourcePage() {
   };
   return (
     <Card title={cfg.title}>
-      <RecordList key={key} cfg={cfg} rowActions={cfg.resolve || cfg.stats || cfg.open ? actions : undefined} />
+      <RecordList key={key} cfg={cfg} autoAdd={new URLSearchParams(window.location.search).get('add') === '1'} rowActions={cfg.resolve || cfg.stats || cfg.open ? actions : undefined} />
       <Modal open={!!resolve} title="Close adverse event" onCancel={() => setResolve(null)} onOk={doResolve} okText="Close event" destroyOnClose>
         <Form form={form} layout="vertical">
           <Form.Item name="root_cause" label="Root cause" rules={[{ required: true, min: 5, message: 'Record the root cause' }]}><Input.TextArea autoSize={{ minRows: 2 }} /></Form.Item>
@@ -252,6 +305,8 @@ export default function AppArea() {
         <Route path="/app/maintenance"><MaintenancePage /></Route>
         <Route path="/app/equipment/:id"><EquipmentPage /></Route>
         <Route path="/app/speak-up"><SpeakUpPage /></Route>
+        <Route path="/app/medication-round"><MedicationRound /></Route>
+        <Route path="/app/medication-safety"><MedicationSafety /></Route>
         <Route path="/app/staff"><StaffPage /></Route>
         <Route path="/app/security"><SecurityPage /></Route>
         <Route path="/app/audit"><AuditPage /></Route>

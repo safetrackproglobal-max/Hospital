@@ -71,7 +71,7 @@ export function Foot() {
           <a className="pfoot-mail" href={`mailto:${HOSPITAL_EMAIL}`}><MailOutlined /> {HOSPITAL_EMAIL.replace('@', '@\u200b')}</a>
         </div>
         <div><h4>Product</h4><Link to="/features">Features</Link><Link to="/security">Security</Link><Link to="/signup">Create an account</Link><Link to="/login">Sign in</Link></div>
-        <div><h4>Solutions</h4><Link to="/incident-reporting">Incident reporting</Link><Link to="/medical-equipment-maintenance">Equipment maintenance</Link><Link to="/hospital-asset-management">Assets and inventory</Link><Link to="/staff-speak-up">Staff speak-up</Link></div>
+        <div><h4>Solutions</h4><Link to="/incident-reporting">Incident reporting</Link><Link to="/medication-safety">Medication safety</Link><Link to="/medical-equipment-maintenance">Equipment maintenance</Link><Link to="/hospital-asset-management">Assets and inventory</Link><Link to="/staff-speak-up">Staff speak-up</Link></div>
         <div><h4>Help</h4><Link to="/contact">Contact the hospital team</Link><Link to="/forgot-password">Forgot password</Link><Link to="/contact#security">Report a security concern</Link></div>
         <div><h4>Legal</h4><a href="https://www.safetrackproglobal.com/privacy">Privacy policy</a><a href="https://www.safetrackproglobal.com/terms">Terms</a><a href="https://www.safetrackproglobal.com" rel="noopener">SafeTrack Pro Global</a></div>
       </div>
