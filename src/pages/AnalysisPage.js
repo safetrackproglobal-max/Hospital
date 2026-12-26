@@ -112,13 +112,13 @@ export default function AnalysisPage() {
           <Bars data={d.medicines.by_department.map((x) => ({ name: x.name, count: x.late_or_missed, of: x.due }))} fmt={(v) => v} /></Card>}
 
         <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-          <Col xs={24} lg={12}><Title level={4}>Equipment</Title><Card size="small" title={`Work orders opened per month · planned maintenance on time: ${d.maintenance.pm_compliance_pct ?? '-'}%`}>
+          <Col xs={24} lg={12}><Title level={4}>Equipment</Title><Card size="small" title={`Work orders opened per month · planned maintenance on time: ${d.maintenance.pm_compliance_pct != null ? `${d.maintenance.pm_compliance_pct}%` : 'no plans yet'}`}>
             <Cols data={d.maintenance.by_month} valueKey="opened" label={mLbl} title="Work orders per month" />
             {d.maintenance.repeat_repairs.length > 0 && <Table rowKey="id" size="small" pagination={false} style={{ marginTop: 10 }} dataSource={d.maintenance.repeat_repairs} columns={[
               { title: 'Device with repeat repairs (12 months)', dataIndex: 'name', render: (v, r) => <Link to={`/app/equipment/${r.id}`}>{v}</Link> }, { title: 'Repairs', dataIndex: 'count' }]} />}</Card></Col>
           <Col xs={24} lg={12}><Title level={4}>Stock</Title><Card size="small" title="Value issued per month">
             <Cols data={d.stock.by_month} valueKey="issued_value" label={mLbl} fmt={(v) => Math.round(v)} title="Stock value issued per month" />
-            <div style={{ marginTop: 10 }}><Text strong>Most issued by value ({d.days} days)</Text><Bars data={d.stock.top_items} valueKey="value" fmt={(v) => Number(v).toFixed(2)} /></div></Card></Col>
+            <div style={{ marginTop: 10 }}><Text strong style={{ display: 'block', marginBottom: 6 }}>Most issued by value ({d.days} days)</Text><Bars data={d.stock.top_items} valueKey="value" fmt={(v) => Number(v).toFixed(2)} /></div></Card></Col>
         </Row>
 
         <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>

@@ -85,7 +85,7 @@ function Dashboard() {
   const stat = (title, value, suffix) => <Col xs={12} md={6}><Card size="small"><Statistic title={title} value={value ?? '-'} suffix={value != null ? suffix : undefined} /></Card></Col>;
   return (
     <div>
-      <Title level={3}>Good to see you, {me.name.split(' ')[0]}</Title>
+      <Title level={3}>Good to see you, {(me.name.split(' ').find((w) => !/^(dr|prof|mr|mrs|ms|miss|nurse|sister)\.?$/i.test(w)) || me.name)}</Title>
       {e && <Alert type="error" showIcon message={e} style={{ marginBottom: 12 }} />}
       <QuickActions />
       {can(me, ROLE.CLINICAL) && <News2Now />}
