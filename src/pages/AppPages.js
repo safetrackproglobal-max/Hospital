@@ -65,6 +65,7 @@ function AppShell({ children }) {
           </Space>
         </Header>
         {me.trial_ends_at && <Alert banner type="info" message={`Trial until ${show(me.trial_ends_at)}.`} />}
+        {me.mfa_exempt && <Alert banner type="warning" message="Test account: two-step sign-in is switched off. Do not enter real patient data." />}
         <Content className="app-content">{children}</Content>
       </Layout>
       <Drawer open={open} onClose={() => setOpen(false)} placement="left" width={260} title={me.hospital?.name}>{menu}</Drawer>

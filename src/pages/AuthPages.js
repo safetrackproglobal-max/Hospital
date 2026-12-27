@@ -112,6 +112,7 @@ export function Login() {
     setBusy(true); setError(null); setNeedsVerify(null);
     try {
       const r = await api.post('/hosp/auth/login', v);
+      if (r.data.stage === 'done' && r.data.token) { finish(r.data.token, r.data.me); return; }
       setTicket(r.data.ticket);
       if (r.data.stage === 'mfa_setup') {
         const s = await api.post('/hosp/auth/mfa/setup', { ticket: r.data.ticket });
