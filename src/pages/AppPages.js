@@ -210,6 +210,8 @@ function PatientChart() {
   const clinicalRead = can(me, ROLE.CLINICAL);
   const medCols = [{ title: 'Checks', key: 'chk', width: 230, render: (_, r) => <Space size={[4, 4]} wrap>
     {r.allergy_status && <Tag color={ALLERGY_TAG[r.allergy_status]?.[0]} title={(r.allergy_check?.matches || []).map((m) => m.note).join(' ')}>{ALLERGY_TAG[r.allergy_status]?.[1]}</Tag>}
+    {r.allergy_status === 'override' && r.allergy_check?.reason && <div style={{ fontSize: 12, color: '#a8071a', marginTop: 2 }} data-testid="override-reason">Override reason: {r.allergy_check.reason}</div>}
+    {r.allergy_status === 'acknowledged' && r.allergy_check?.reason && <div style={{ fontSize: 12, color: '#8c6d1f', marginTop: 2 }}>Caution note: {r.allergy_check.reason}</div>}
     {r.verified ? <Tag color="green">Verified by {r.verified_by} {dayjs(r.verified_at + 'Z').format('D MMM HH:mm')}</Tag>
       : r.awaiting_pharmacist ? <Tag color="blue">Pharmacist notified {dayjs(r.pharmacist_notified_at + 'Z').format('D MMM HH:mm')}: awaiting review</Tag> : <Tag>Not verified</Tag>}
     {r.prn ? <Tag color="blue">PRN</Tag> : r.dose_times?.length ? <Tag>{r.dose_times.join(' ')}</Tag> : null}</Space> }];
