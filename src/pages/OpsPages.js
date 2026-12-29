@@ -15,7 +15,7 @@ import { DepartmentSelect, PatientSelect, RecordSelect } from '../components/Fie
 
 const { Title, Text, Paragraph } = Typography;
 const opt = (a) => a.map((x) => ({ value: x, label: x }));
-const DT = 'YYYY-MM-DDTHH:mm:ss';
+const DT = 'YYYY-MM-DDTHH:mm:ssZ'; // with the timezone offset: stored in UTC
 const MAINT = [...ROLE.GOV, 'other_staff', 'radiographer', 'lab_scientist'];
 const STOCK = [...ROLE.GOV, 'nurse', 'pharmacist', 'lab_scientist', 'other_staff'];
 const HARM_COLOR = { 'No harm': 'green', 'Low harm': 'blue', 'Moderate harm': 'orange', 'Severe harm': 'red', Death: 'magenta' };
@@ -155,7 +155,7 @@ function ReportIncident({ open, opts, onClose, onDone }) {
           <Col xs={24} md={12}><Form.Item name="category" label="Category" rules={[{ required: true, message: 'Choose a category' }]}><Select showSearch options={opt(opts?.categories || [])} /></Form.Item></Col>
           <Col xs={24} md={12}><Form.Item name="affected" label="Who was affected" rules={[{ required: true }]}><Select options={opt(['Patient', 'Staff', 'Visitor', 'Contractor', 'Organisation'])} /></Form.Item></Col>
           <Col xs={24} md={12}><Form.Item name="harm" label="Harm" rules={[{ required: true }]}><Select disabled={type === 'Near miss'} options={opt(opts?.harm || [])} /></Form.Item></Col>
-          <Col xs={24} md={12}><Form.Item name="occurred_at" label="When" rules={[{ required: true }]}><DatePicker showTime format="D MMM YYYY HH:mm" style={{ width: '100%' }} /></Form.Item></Col>
+          <Col xs={24} md={12}><Form.Item name="occurred_at" label="When" rules={[{ required: true }]}><DatePicker showTime format="D MMM YYYY HH:mm" style={{ width: '100%' }} disabledDate={(d) => d && d.isAfter(dayjs().endOf('day'))} /></Form.Item></Col>
           <Col xs={24} md={12}><Form.Item name="department" label="Department"><DepartmentSelect byName /></Form.Item></Col>
           <Col xs={24} md={12}><Form.Item name="location" label="Exact place"><Input maxLength={160} placeholder="e.g. Bay B, bed 4" /></Form.Item></Col>
         </Row>

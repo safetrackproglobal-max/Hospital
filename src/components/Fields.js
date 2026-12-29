@@ -75,7 +75,7 @@ export const fromForm = (fields, values) => {
     if (!(f.name in values)) return;
     const x = values[f.name];
     if (x && (f.type === 'date')) out[f.name] = x.format('YYYY-MM-DD');
-    else if (x && f.type === 'datetime') out[f.name] = x.format('YYYY-MM-DDTHH:mm:ss');
+    else if (x && f.type === 'datetime') out[f.name] = x.format(); // with the timezone offset: stored in UTC
     else out[f.name] = x === undefined ? null : x;
   });
   return out;

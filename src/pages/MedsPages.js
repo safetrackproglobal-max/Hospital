@@ -25,7 +25,7 @@ function DoseModal({ open, ctx, onClose, onDone }) {
     setBusy(true);
     try {
       const r = await api.post(H('/med-admin'), { patient_id: ctx.patient_id, prescription_id: ctx.prescription_id, scheduled_for: ctx.scheduled_for || null,
-        outcome: v.outcome, given_at: v.given_at.format('YYYY-MM-DDTHH:mm:ss'), dose_given: v.dose_given, reason: v.reason, notes: v.notes });
+        outcome: v.outcome, given_at: v.given_at.format(), dose_given: v.dose_given, reason: v.reason, notes: v.notes });
       message.success(r.data.data.status === 'Awaiting check' ? 'Prepared. Give it only after another clinician confirms the second check.' : 'Dose recorded');
       onDone();
     } catch (e) { message.error(err(e)); } finally { setBusy(false); }
@@ -38,7 +38,7 @@ function DoseModal({ open, ctx, onClose, onDone }) {
       <Form form={form} layout="vertical">
         <Form.Item name="outcome" label="Outcome"><Radio.Group optionType="button" options={['Given', 'Refused', 'Held', 'Missed', 'Not available'].map((x) => ({ value: x, label: x }))} /></Form.Item>
         <Row gutter={12}>
-          <Col span={12}><Form.Item name="given_at" label="Time" rules={[{ required: true }]}><DatePicker showTime format="D MMM HH:mm" style={{ width: '100%' }} /></Form.Item></Col>
+          <Col span={12}><Form.Item name="given_at" label="Time" rules={[{ required: true }]}><DatePicker showTime format="D MMM HH:mm" style={{ width: '100%' }} disabledDate={(d) => d && d.isAfter(dayjs().endOf('day'))} /></Form.Item></Col>
           <Col span={12}><Form.Item name="dose_given" label="Dose given"><Input maxLength={64} /></Form.Item></Col>
         </Row>
         {outcome !== 'Given' && <Form.Item name="reason" label="Reason" rules={[{ required: true, min: 3, message: 'Give the reason' }]}><Input maxLength={300} /></Form.Item>}
@@ -53,7 +53,7 @@ const confirmDose = (rec, done) => Modal.confirm({
   content: <div><p>{[rec.dose_given || rec.dosage, rec.route].filter(Boolean).join(' · ')}</p>
     <p>Prepared by {rec.recorded_by} at {rec.prepared_at ? dayjs(rec.prepared_at).format('HH:mm') : '-'}. Check the patient, medicine, dose, route and time yourself before confirming.</p></div>,
   okText: 'Checked: give now', cancelText: 'Not yet',
-  onOk: async () => { try { await api.post(H(`/med-admin/${rec.id}/confirm`), { given_at: dayjs().format('YYYY-MM-DDTHH:mm:ss') }); message.success('Second check recorded: dose given'); done(); } catch (e) { message.error(err(e)); } },
+  onOk: async () => { try { await api.post(H(`/med-admin/${rec.id}/confirm`), { given_at: dayjs().format() }); message.success('Second check recorded: dose given'); done(); } catch (e) { message.error(err(e)); } },
 });
 const awaitingText = (rec) => `Prepared by ${rec.recorded_by || ''}${rec.prepared_at ? ` at ${dayjs(rec.prepared_at).format('HH:mm')}` : ''}: a different nurse, doctor or pharmacist must check it before it is given.`;
 
